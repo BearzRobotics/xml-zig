@@ -60,6 +60,21 @@ The source may be any `std.Io.Reader`, buffered or not (a buffer makes it much f
 
 `Options` bounds `max_depth` (256), `max_name_bytes` (1024), `max_attributes` (256), `max_namespace_bindings` (512), `max_token_bytes` (16 MiB), `max_tag_bytes` (32 MiB), `max_namespace_bytes` (1 MiB) and `max_input_bytes` (unlimited). `max_input_bytes` counts the bytes of the source, before any decoding. Set `doctype = .reject` for formats that never have a DOCTYPE. Declared entities are never expanded.
 
+## Documents that rely on the XHTML DTD, and legacy encodings
+
+Many XHTML documents use `&nbsp;` or `&eacute;` and leave the declaring to the DTD they name. This library never reads DTDs, so such a document is `error.UndefinedEntity` unless you supply the names; `xml.entities.xhtml` is the complete set of XHTML 1.0 (Latin-1, symbols and special characters; the five predefined XML entities are not repeated).
+
+```zig
+var doc = try xml.Document.parse(gpa, "<?xml version=\"1.0\" encoding=\"windows-1252\"?><p>caf\xe9&nbsp;\x93ok\x94</p>", .{
+    .reader = .{ .entities = &xml.entities.xhtml },
+}, null);
+defer doc.deinit();
+const text = try doc.root.textContent(gpa); // "café\u{a0}“ok”", as UTF-8
+defer gpa.free(text);
+```
+
+Input may be UTF-8, US-ASCII, UTF-16, ISO-8859-1 or windows-1252, found from the byte order mark or the declaration; the result is always UTF-8. Anything else is `error.UnsupportedEncoding`.
+
 ## Write
 
 ```zig

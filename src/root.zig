@@ -15,6 +15,7 @@ pub const reader = @import("reader.zig");
 pub const chars = @import("chars.zig");
 pub const dom = @import("dom.zig");
 pub const writer = @import("writer.zig");
+pub const entities = @import("entities.zig");
 
 pub const Reader = reader.Reader;
 pub const Event = reader.Event;
@@ -41,6 +42,7 @@ test {
     _ = @import("doctype.zig");
     _ = dom;
     _ = writer;
+    _ = entities;
     _ = @import("tests.zig");
     _ = @import("property_tests.zig");
     _ = @import("api_examples.zig");

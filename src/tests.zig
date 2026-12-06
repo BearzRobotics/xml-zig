@@ -697,6 +697,42 @@ test "ISO-8859-1 documents are converted to UTF-8" {
     try drain("<?xml version='1.0' encoding='latin1'?><caf\xE9/>", .{});
 }
 
+test "windows-1252 documents are converted to UTF-8" {
+    const t = try firstText("<?xml version='1.0' encoding='windows-1252'?><a>caf\xE9 \x80 \x93q\x94 \x85 \x81 \xA0</a>", .{});
+    defer testing.allocator.free(t);
+    // 0x81 is unassigned in Microsoft's table; like browsers, it becomes the C1 control U+0081.
+    try testing.expectEqualStrings("caf\u{e9} \u{20ac} \u{201c}q\u{201d} \u{2026} \u{81} \u{a0}", t);
+    // Spelled other ways, and in names, which must still be name characters afterwards.
+    for ([_][]const u8{ "CP1252", "x-cp1252", "Windows-1252" }) |label| {
+        var buf: [128]u8 = undefined;
+        const doc = try std.fmt.bufPrint(&buf, "<?xml version='1.0' encoding='{s}'?><caf\xE9>\x92</caf\xE9>", .{label});
+        const text = try firstText(doc, .{});
+        defer testing.allocator.free(text);
+        try testing.expectEqualStrings("\u{2019}", text);
+    }
+    // A UTF-8 byte order mark or UTF-16 contradicts the declaration, as for ISO-8859-1.
+    try testing.expectError(error.UnsupportedEncoding, drain("\xEF\xBB\xBF<?xml version='1.0' encoding='windows-1252'?><a/>", .{}));
+    // Every byte converts and the result is the same however the input is read.
+    var all: [256]u8 = undefined;
+    for (&all, 0..) |*b, i| b.* = if (i == '<' or i == '&' or i == '\r' or i < 0x20 or i == 0x7f) 'x' else @intCast(i);
+    var doc: std.ArrayList(u8) = .empty;
+    defer doc.deinit(testing.allocator);
+    try doc.appendSlice(testing.allocator, "<?xml version='1.0' encoding='windows-1252'?><a>");
+    try doc.appendSlice(testing.allocator, &all);
+    try doc.appendSlice(testing.allocator, "</a>");
+    const want = try transcriptOf(doc.items);
+    defer testing.allocator.free(want);
+    try expectSameHoweverRead(doc.items, want);
+}
+
+test "XHTML entities are supplied on request only" {
+    try testing.expectError(error.UndefinedEntity, drain("<a>&nbsp;</a>", .{}));
+    const t = try firstText("<a>caf&eacute;&nbsp;&mdash;&alpha;&amp;&lt;</a>", .{ .entities = &xml.entities.xhtml });
+    defer testing.allocator.free(t);
+    try testing.expectEqualStrings("caf\u{e9}\u{a0}\u{2014}\u{3b1}&<", t);
+    try testing.expectError(error.UndefinedEntity, drain("<a>&bogus;</a>", .{ .entities = &xml.entities.xhtml }));
+}
+
 test "every encoding gives the same events, however the bytes arrive" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena.deinit();

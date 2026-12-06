@@ -1,9 +1,9 @@
 # xml-zig
 
-XML 1.0 parser and writer for Zig 0.17, with no dependencies. It reads from any `std.Io.Reader` one event at a time and never needs the whole input in memory; a small in-memory tree is built on top for documents that fit (office-document parts, configuration). It writes to any `std.Io.Writer`. See `ai/SPEC.md` for requirements and known deviations (DTD entities are not expanded but you can supply your own; UTF-8, UTF-16 and ISO-8859-1 input).
+XML 1.0 parser and writer for Zig 0.17, with no dependencies. It reads from any `std.Io.Reader` one event at a time and never needs the whole input in memory; a small in-memory tree is built on top for documents that fit (office-document parts, configuration). It writes to any `std.Io.Writer`. See `ai/SPEC.md` for requirements and known deviations (DTD entities are not expanded but you can supply your own; UTF-8, UTF-16, ISO-8859-1 and windows-1252 input; the XHTML named entities are available as `xml.entities.xhtml`).
 
 ```zig
-// zig fetch --save https://github.com/BearzRobotics/xml-zig/releases/download/v0.2.0/xml-0.2.0.tar.gz
+// zig fetch --save https://github.com/BearzRobotics/xml-zig/releases/download/v0.3.0/xml-0.3.0.tar.gz
 // (or, from a checkout, in build.zig.zon: .xml = .{ .path = "../xml-zig" })
 // build.zig:     exe.root_module.addImport("xml", b.dependency("xml", .{}).module("xml"));
 

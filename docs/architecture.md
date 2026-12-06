@@ -39,9 +39,9 @@ Bytes pass through three layers:
 
 ```
 source -> peekRaw/tossRaw -> peekByte/tossByte -> takeByte -> parser
-          input limit,        UTF-16 and            line ends, position,
-          pushed-back and     ISO-8859-1 to UTF-8    UTF-8 and Char checks
-          unbuffered input
+          input limit,        UTF-16, ISO-8859-1    line ends, position,
+          pushed-back and     and windows-1252       UTF-8 and Char checks
+          unbuffered input    to UTF-8
 ```
 
 - Every input byte goes through `tossRaw` exactly once, so `max_input_bytes` counts source bytes whatever the encoding.

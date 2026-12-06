@@ -25,7 +25,7 @@ all of them, as `toml-zig` and `regex-zig` do for their formats.
    subsets are never fetched, and nothing is validated. This removes the whole family of
    entity-expansion ("billion laughs") and external-entity attacks instead of limiting them, and
    it costs the documents that rely on declared entities. Wikipedia dumps, `docx`, `odt`, RSS and Atom do not.
-4. **UTF-8 inside, UTF-8, UTF-16 and ISO-8859-1 outside.** The parser works on UTF-8 bytes. UTF-16 and
+4. **UTF-8 inside, UTF-8, UTF-16 and ISO-8859-1 outside** (windows-1252 added in 0.3.0, decision 0002). The parser works on UTF-8 bytes. UTF-16 and
    ISO-8859-1 documents are converted as they are read (a small decoder behind `peek`/`take`, detected from the
    byte order mark, the first bytes, or the declaration), so the parser itself does not change. Other
    encodings are refused with a clear error rather than mishandled.

@@ -78,3 +78,14 @@ test "write a document" {
         aw.written(),
     );
 }
+
+test "XHTML entities and windows-1252" {
+    const gpa = testing.allocator;
+    var doc = try xml.Document.parse(gpa, "<?xml version=\"1.0\" encoding=\"windows-1252\"?><p>caf\xe9&nbsp;\x93ok\x94</p>", .{
+        .reader = .{ .entities = &xml.entities.xhtml },
+    }, null);
+    defer doc.deinit();
+    const text = try doc.root.textContent(gpa);
+    defer gpa.free(text);
+    try testing.expectEqualStrings("caf\u{e9}\u{a0}\u{201c}ok\u{201d}", text);
+}

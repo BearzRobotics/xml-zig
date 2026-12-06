@@ -33,7 +33,7 @@ pub const Error = error{
     UndefinedEntity,
     InvalidCharacterReference,
     UnboundPrefix,
-    /// An encoding other than UTF-8, US-ASCII, UTF-16 and ISO-8859-1, or a declaration that
+    /// An encoding other than UTF-8, US-ASCII, UTF-16, ISO-8859-1 and windows-1252, or a declaration that
     /// contradicts the one detected.
     UnsupportedEncoding,
     UnsupportedVersion,
@@ -48,7 +48,7 @@ pub const Error = error{
 pub const Diagnostic = struct {
     /// 1-based line and column of the fault: the offending byte; for a bad character, name or
     /// reference, where it starts; at the end of the input, just past the last byte. Columns
-    /// count bytes (of the UTF-8 form, for UTF-16 and ISO-8859-1 input). 64 bits: a streamed document may put more than
+    /// count bytes (of the UTF-8 form, for UTF-16, ISO-8859-1 and windows-1252 input). 64 bits: a streamed document may put more than
     /// 4 GiB on one line.
     line: u64 = 0,
     column: u64 = 0,
@@ -148,7 +148,18 @@ pub const Event = union(enum) {
 
 const State = enum { start, prolog, content, epilog, done };
 
-const Encoding = enum { utf8, utf16le, utf16be, latin1 };
+const Encoding = enum { utf8, utf16le, utf16be, latin1, windows1252 };
+
+/// The characters of bytes 0x80-0x9F in windows-1252. Everything else maps to the
+/// code point of the same value. Table: the WHATWG Encoding Standard's `windows-1252` index
+/// (https://encoding.spec.whatwg.org/#windows-1252), which maps the five bytes Microsoft left
+/// unassigned (0x81, 0x8D, 0x8F, 0x90, 0x9D) to the C1 control of the same value, as browsers do.
+const windows1252_high = [32]u16{
+    0x20AC, 0x0081, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021,
+    0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0x008D, 0x017D, 0x008F,
+    0x0090, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014,
+    0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x009D, 0x017E, 0x0178,
+};
 
 const Span = struct { off: u32, len: u32 };
 
@@ -337,6 +348,9 @@ pub const Reader = struct {
         var cp: u21 = undefined;
         if (self.enc == .latin1) {
             cp = (try self.takeRaw()) orelse return false;
+        } else if (self.enc == .windows1252) {
+            const b = (try self.takeRaw()) orelse return false;
+            cp = if (b >= 0x80 and b < 0xA0) windows1252_high[b - 0x80] else b;
         } else {
             const unit = (try self.takeUnit()) orelse return false;
             if (unit >= 0xDC00 and unit <= 0xDFFF) return self.failHere(error.InvalidCharacter, "a lone low surrogate in UTF-16");
@@ -504,7 +518,7 @@ pub const Reader = struct {
                 const second = try self.peekRaw();
                 self.unreadRaw(head);
                 if (head == 0x00) {
-                    if (second != @as(u8, '<')) return self.failHere(error.UnsupportedEncoding, "this encoding is not supported (UTF-8, UTF-16 and ISO-8859-1 are)");
+                    if (second != @as(u8, '<')) return self.failHere(error.UnsupportedEncoding, "this encoding is not supported (UTF-8, UTF-16, ISO-8859-1 and windows-1252 are)");
                     self.enc = .utf16be;
                 } else if (second == @as(u8, 0x00)) self.enc = .utf16le;
             },
@@ -571,10 +585,11 @@ pub const Reader = struct {
     }
 
     /// Checks the encoding named in the declaration against how the document was detected, and
-    /// switches to ISO-8859-1 decoding if that is what it says.
+    /// switches to ISO-8859-1 or windows-1252 decoding if that is what it says.
     fn applyDeclaredEncoding(self: *Reader, enc: []const u8, at: Mark) Error!void {
         const eql = std.ascii.eqlIgnoreCase;
         const is_utf16 = eql(enc, "utf-16") or eql(enc, "utf-16le") or eql(enc, "utf-16be");
+        const is_windows1252 = eql(enc, "windows-1252") or eql(enc, "cp1252") or eql(enc, "x-cp1252");
         const is_latin1 = eql(enc, "iso-8859-1") or eql(enc, "iso_8859-1") or eql(enc, "latin1") or eql(enc, "latin-1") or eql(enc, "l1");
         switch (self.enc) {
             .utf16le, .utf16be => {
@@ -587,13 +602,13 @@ pub const Reader = struct {
                     self.ascii_only = true;
                     return;
                 }
-                if (is_latin1 and !self.had_utf8_bom and self.pend_len == 0) {
-                    self.enc = .latin1;
+                if ((is_latin1 or is_windows1252) and !self.had_utf8_bom and self.pend_len == 0) {
+                    self.enc = if (is_latin1) .latin1 else .windows1252;
                     return;
                 }
-                return self.failAt(at, error.UnsupportedEncoding, "unsupported or conflicting encoding (UTF-8, US-ASCII, UTF-16 and ISO-8859-1 are supported)");
+                return self.failAt(at, error.UnsupportedEncoding, "unsupported or conflicting encoding (UTF-8, US-ASCII, UTF-16, ISO-8859-1 and windows-1252 are supported)");
             },
-            .latin1 => {},
+            .latin1, .windows1252 => {},
         }
     }
 
