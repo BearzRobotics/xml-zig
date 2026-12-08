@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later WITH Simple-Library-Usage-exception
 //! xml-zig: an XML 1.0 parser and writer for Zig, built on `std.Io`.
 //!
 //! ```zig

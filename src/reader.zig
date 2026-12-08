@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later WITH Simple-Library-Usage-exception
 //! A streaming ("pull") XML 1.0 parser.
 //!
 //! `Reader.next` returns one event at a time from any `std.Io.Reader`; the

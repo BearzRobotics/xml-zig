@@ -1,6 +1,6 @@
 # xml-zig — Specification
 
-**Status:** 0.3.0, implemented and tested against cases drawn from the XML 1.0 (Fifth Edition) text and Namespaces in XML 1.0 (Third Edition) and against the W3C conformance suite; see "Known deviations".
+**Status:** 0.4.0, implemented and tested against cases drawn from the XML 1.0 (Fifth Edition) text and Namespaces in XML 1.0 (Third Edition) and against the W3C conformance suite; see "Known deviations".
 
 ## Purpose
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later WITH Simple-Library-Usage-exception
 //! xml-zig build script. `zig build test` runs all tests.
 
 const std = @import("std");

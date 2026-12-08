@@ -3,7 +3,7 @@
 XML 1.0 parser and writer for Zig 0.17, with no dependencies. It reads from any `std.Io.Reader` one event at a time and never needs the whole input in memory; a small in-memory tree is built on top for documents that fit (office-document parts, configuration). It writes to any `std.Io.Writer`. See `ai/SPEC.md` for requirements and known deviations (DTD entities are not expanded but you can supply your own; UTF-8, UTF-16, ISO-8859-1 and windows-1252 input; the XHTML named entities are available as `xml.entities.xhtml`).
 
 ```zig
-// zig fetch --save https://github.com/BearzRobotics/xml-zig/releases/download/v0.3.0/xml-0.3.0.tar.gz
+// zig fetch --save https://github.com/BearzRobotics/xml-zig/releases/download/v0.4.0/xml-0.4.0.tar.gz
 // (or, from a checkout, in build.zig.zon: .xml = .{ .path = "../xml-zig" })
 // build.zig:     exe.root_module.addImport("xml", b.dependency("xml", .{}).module("xml"));
 
@@ -33,4 +33,19 @@ try doc.write(gpa, &out, .{}); // and back out, comments included
 - `docs/architecture.md` — how it is put together; `docs/decisions/` — design decisions.
 - `zig build cli` — builds `zig-out/bin/xml-parse` (`check`, `events`, `text`).
 
-`zig build test` runs the tests; `zig build conformance -Dsuite=DIR/xmlconf` runs the W3C conformance suite (`scripts/fetch-conformance.sh` downloads it). License: MIT.
+`zig build test` runs the tests; `zig build conformance -Dsuite=DIR/xmlconf` runs the W3C conformance suite (`scripts/fetch-conformance.sh` downloads it).
+
+## License
+
+Copyright (c) 2026 Dakota James Owen Keeler.
+
+xml-zig is free software under the GNU Lesser General Public License, version
+2.1 or (at your option) any later version, with the Simple Library Usage
+Exception (`LGPL-2.1-or-later WITH Simple-Library-Usage-exception`).
+The exception lets you link it, also statically, into a program under terms of
+your choice, if you give prominent notice that the program uses xml-zig, and
+include its copyright notice among any the program displays. It comes with no
+warranty. See `LICENSE`. Releases made before this change were published under the MIT License.
+
+The XHTML entity names in `src/entities.zig` come from the W3C's XHTML 1.0
+entity sets.

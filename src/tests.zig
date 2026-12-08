@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later WITH Simple-Library-Usage-exception
 //! Conformance and robustness tests. Cases come from the XML 1.0 (Fifth
 //! Edition) text, https://www.w3.org/TR/xml/ , with the production they test
 //! named. The W3C XML conformance suite is not vendored; `zig build conformance`

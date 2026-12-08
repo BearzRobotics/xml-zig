@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later WITH Simple-Library-Usage-exception
 //! Writes XML to any `std.Io.Writer`, escaping text and attribute values and
 //! tracking open elements so `end` always matches `start`.
 

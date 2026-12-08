@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later WITH Simple-Library-Usage-exception
 //! Generated and mutated documents, held to properties that must be true of any input:
 //! the parser never crashes or leaks; whatever it accepts, `Document.write` writes back so that
 //! it parses to the same tree; and writing with an indent changes no text.

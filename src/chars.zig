@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later WITH Simple-Library-Usage-exception
 //! Character classes of XML 1.0 (Fifth Edition), https://www.w3.org/TR/xml/ :
 //! `Char` (section 2.2) and `NameStartChar` / `NameChar` (section 2.3).
 

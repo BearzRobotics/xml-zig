@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later WITH Simple-Library-Usage-exception
 //! `xml-parse`: a small command line over the library, for checking files and
 //! comparing builds with `poop`.
 //!

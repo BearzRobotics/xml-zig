@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later WITH Simple-Library-Usage-exception
 //! A small in-memory tree built from the streaming reader, for documents that
 //! fit in memory (office-document parts, config files). The `Document` owns an
 //! arena holding everything; `deinit` frees it at once.
