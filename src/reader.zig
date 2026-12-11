@@ -152,7 +152,7 @@ const State = enum { start, prolog, content, epilog, done };
 
 const Encoding = enum { utf8, utf16le, utf16be, latin1, single_byte, shift_jis, euc_jp };
 
-const unsupported_message = "unsupported or conflicting encoding (see the list in docs/api.md)";
+const unsupported_message = "unsupported or conflicting encoding (see the list in docs/api.md; the build option -Dencodings may have left it out)";
 
 const Span = struct { off: u32, len: u32 };
 
@@ -656,6 +656,11 @@ pub const Reader = struct {
                     .latin1 => {
                         if (!may_switch) return self.failAt(at, error.UnsupportedEncoding, unsupported_message);
                         self.enc = .latin1;
+                    },
+                    .windows1252 => {
+                        if (!may_switch) return self.failAt(at, error.UnsupportedEncoding, unsupported_message);
+                        self.enc = .single_byte;
+                        self.sb_table = &encodings.windows1252;
                     },
                     .single_byte => |name| {
                         if (!may_switch) return self.failAt(at, error.UnsupportedEncoding, unsupported_message);

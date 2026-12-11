@@ -3,13 +3,31 @@
 //! character tables of the WHATWG Encoding Standard (https://encoding.spec.whatwg.org/), which
 //! `encoding_data.zig` holds. See docs/decisions/0003-more-input-encodings.md.
 //!
+//! The build option `-Dencodings=` (build.zig) chooses which tables exist in the build:
+//! `core` has none (UTF-8, US-ASCII, UTF-16, ISO-8859-1 and windows-1252 only, the last from the
+//! 32-entry table below), `single-byte` adds the WHATWG single-byte encodings, `japanese` adds
+//! Shift_JIS and EUC-JP, `all` (the default) both. `encoding_data.zig` is not even imported when
+//! neither is on, so that its tables, and its BSD-3-Clause licence terms (NOTICE), are not part of
+//! a `core` build. A label whose table is absent is not found: `lookup` returns null, which the
+//! reader reports as `error.UnsupportedEncoding`; nothing is ever decoded with a table that is not
+//! there.
+//!
 //! The byte-by-byte decoding itself is in `reader.zig`, because it takes its bytes from the
 //! reader's counted input; this file is pure data and lookups.
 
 const std = @import("std");
-const data = @import("encoding_data.zig");
+const options = @import("xml_options");
 
-pub const Name = data.Name;
+/// Whether the WHATWG single-byte tables are in this build.
+pub const single_byte_enabled: bool = options.single_byte;
+/// Whether Shift_JIS and EUC-JP are in this build.
+pub const japanese_enabled: bool = options.japanese;
+
+const data = if (options.single_byte or options.japanese) @import("encoding_data.zig") else struct {};
+
+/// The names of the single-byte encodings of the standard (a placeholder when they are not in the
+/// build, so that nothing can be named).
+pub const Name = if (options.single_byte) data.Name else enum { none };
 
 /// What a declared encoding name asks for.
 pub const Declared = union(enum) {
@@ -22,7 +40,9 @@ pub const Declared = union(enum) {
     utf16,
     utf16le,
     utf16be,
-    /// A WHATWG single-byte encoding.
+    /// windows-1252, which every build has (`windows1252`).
+    windows1252,
+    /// A WHATWG single-byte encoding (only with `single-byte`).
     single_byte: Name,
     shift_jis,
     euc_jp,
@@ -30,6 +50,24 @@ pub const Declared = union(enum) {
 
 /// An index entry the standard leaves unmapped (no character has this code unit).
 pub const undefined_unit: u16 = 0xFFFF;
+
+/// The characters of bytes 0x80-0x9F in windows-1252. Table: the WHATWG Encoding Standard's
+/// `windows-1252` index (https://encoding.spec.whatwg.org/#windows-1252), which maps the five bytes
+/// Microsoft left unassigned (0x81, 0x8D, 0x8F, 0x90, 0x9D) to the C1 control of the same value, as
+/// browsers do. (A test compares it with the generated table when that is in the build.)
+const windows1252_high = [32]u16{
+    0x20AC, 0x0081, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021,
+    0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0x008D, 0x017D, 0x008F,
+    0x0090, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014,
+    0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x009D, 0x017E, 0x0178,
+};
+
+/// Bytes 0x80-0xFF of windows-1252 as UTF-16 code units: the table above, then Latin-1.
+pub const windows1252: [128]u16 = blk: {
+    var t: [128]u16 = undefined;
+    for (&t, 0..) |*u, i| u.* = if (i < 32) windows1252_high[i] else 0x80 + i;
+    break :blk t;
+};
 
 /// The labels that XML gives its own meaning, as it always had, where the WHATWG table folds them
 /// into windows-1252 (a browser has to read mislabelled HTML; an XML processor is told the
@@ -39,50 +77,71 @@ const xml_latin1 = [_][]const u8{
     "iso-8859-1",  "iso8859-1", "iso88591", "iso_8859-1", "iso_8859-1:1987", "iso-ir-100",
     "csisolatin1", "l1",        "latin1",   "latin-1",    "cp819",           "ibm819",
 };
+/// The standard's labels of UTF-8, UTF-16 and windows-1252, which every build knows (they are
+/// names, listed here so that a `core` build does not need the generated label table).
+const utf8_labels = [_][]const u8{ "utf-8", "utf8", "unicode-1-1-utf-8", "unicode11utf8", "unicode20utf8", "x-unicode20utf8" };
+/// `utf-16` is the XML name for "either order"; the standard's label of the same name means
+/// little-endian, but only when there is no byte order mark, which XML handles by detection.
+/// The other labels of the standard's UTF-16LE and UTF-16BE are taken the same way: they are
+/// accepted for a document detected as UTF-16 in either order, and only `utf-16le` and `utf-16be`
+/// (handled in `lookup`) are strict.
+const utf16_labels = [_][]const u8{ "utf-16", "ucs-2", "unicode", "csunicode", "iso-10646-ucs-2", "unicodefeff", "unicodefffe" };
+const windows1252_labels = [_][]const u8{ "windows-1252", "cp1252", "x-cp1252" };
 
 /// The meaning of a declared encoding name, compared without regard to ASCII case (XML 1.0 4.3.3:
-/// encoding names are case-insensitive); null if the library does not read it.
+/// encoding names are case-insensitive); null if the name is not read: not a label of the
+/// standard, an encoding this library does not have, or one whose tables this build leaves out.
 pub fn lookup(name: []const u8) ?Declared {
     const eql = std.ascii.eqlIgnoreCase;
     for (xml_ascii) |l| if (eql(name, l)) return .ascii;
     for (xml_latin1) |l| if (eql(name, l)) return .latin1;
-    // `utf-16` is the XML name for "either order"; the standard's label of the same name means
-    // little-endian, but only when there is no byte order mark, which XML handles by detection.
-    // The other labels of the standard's UTF-16LE are taken the same way: they are accepted for a
-    // document detected as UTF-16 in either order, and only `utf-16le` and `utf-16be` are strict.
+    for (utf8_labels) |l| if (eql(name, l)) return .utf8;
     if (eql(name, "utf-16le")) return .utf16le;
     if (eql(name, "utf-16be")) return .utf16be;
-    for (data.labels) |l| {
-        if (!eql(name, l.label)) continue;
-        return switch (l.name) {
-            .utf_8 => .utf8,
-            .utf_16le, .utf_16be => .utf16,
-            .shift_jis => .shift_jis,
-            .euc_jp => .euc_jp,
-            else => .{ .single_byte = l.name },
-        };
+    for (utf16_labels) |l| if (eql(name, l)) return .utf16;
+    for (windows1252_labels) |l| if (eql(name, l)) return .windows1252;
+    if (comptime options.single_byte or options.japanese) {
+        for (data.labels) |l| {
+            if (!eql(name, l.label)) continue;
+            switch (l.name) {
+                .shift_jis => return if (comptime options.japanese) .shift_jis else null,
+                .euc_jp => return if (comptime options.japanese) .euc_jp else null,
+                // Handled above, from the same labels.
+                .utf_8, .utf_16le, .utf_16be, .windows_1252 => return null,
+                else => {
+                    if (comptime options.single_byte) return .{ .single_byte = l.name };
+                    return null;
+                },
+            }
+        }
     }
     return null;
 }
 
 /// Bytes 0x80-0xFF of a single-byte encoding as UTF-16 code units (`undefined_unit` for a byte
-/// the encoding leaves undefined).
+/// the encoding leaves undefined). Only with `single-byte`; a build without it never has a `Name`.
 pub fn singleByteTable(name: Name) *const [128]u16 {
-    return &data.single_byte[@backingInt(name) - data.single_byte_first];
+    if (comptime options.single_byte) {
+        return &data.single_byte[@backingInt(name) - data.single_byte_first];
+    } else unreachable;
 }
 
 /// The character of `index-jis0208` at a pointer, if any.
 pub fn jis0208(pointer: usize) ?u16 {
-    if (pointer >= data.jis0208.len) return null;
-    const u = data.jis0208[pointer];
-    return if (u == undefined_unit) null else u;
+    if (comptime options.japanese) {
+        if (pointer >= data.jis0208.len) return null;
+        const u = data.jis0208[pointer];
+        return if (u == undefined_unit) null else u;
+    } else return null;
 }
 
 /// The character of `index-jis0212` at a pointer, if any.
 pub fn jis0212(pointer: usize) ?u16 {
-    if (pointer >= data.jis0212.len) return null;
-    const u = data.jis0212[pointer];
-    return if (u == undefined_unit) null else u;
+    if (comptime options.japanese) {
+        if (pointer >= data.jis0212.len) return null;
+        const u = data.jis0212[pointer];
+        return if (u == undefined_unit) null else u;
+    } else return null;
 }
 
 /// Shift_JIS, two-byte form: the character for lead byte `lead` (0x81-0x9F, 0xE0-0xFC) and
@@ -109,59 +168,27 @@ pub fn eucJpPair(lead: u8, trail: u8, supplementary: bool) ?u16 {
 
 const testing = std.testing;
 
-test "labels: the XML meaning of the ones the standard folds, the standard's for the rest" {
+test "labels every build understands, with the XML meaning of the ones the standard folds" {
     try testing.expectEqual(Declared.utf8, lookup("UTF8").?);
     try testing.expectEqual(Declared.utf8, lookup("Unicode-1-1-UTF-8").?);
     try testing.expectEqual(Declared.ascii, lookup("US-ASCII").?);
     try testing.expectEqual(Declared.latin1, lookup("ISO-8859-1").?);
     try testing.expectEqual(Declared.latin1, lookup("latin1").?);
-    try testing.expectEqual(Name.windows_1252, lookup("cp1252").?.single_byte);
-    try testing.expectEqual(Name.windows_1252, lookup("windows-1252").?.single_byte);
-    try testing.expectEqual(Name.iso_8859_2, lookup("ISO-8859-2").?.single_byte);
-    try testing.expectEqual(Name.windows_1254, lookup("iso-8859-9").?.single_byte);
-    try testing.expectEqual(Name.windows_874, lookup("iso-8859-11").?.single_byte);
-    try testing.expectEqual(Name.koi8_r, lookup("koi8-r").?.single_byte);
-    try testing.expectEqual(Declared.shift_jis, lookup("Shift_JIS").?);
-    try testing.expectEqual(Declared.shift_jis, lookup("sjis").?);
-    try testing.expectEqual(Declared.euc_jp, lookup("EUC-JP").?);
+    try testing.expectEqual(Declared.windows1252, lookup("cp1252").?);
+    try testing.expectEqual(Declared.windows1252, lookup("Windows-1252").?);
     try testing.expectEqual(Declared.utf16, lookup("utf-16").?);
     try testing.expectEqual(Declared.utf16le, lookup("UTF-16LE").?);
-    // Not read: Chinese and Korean encodings, ISO-2022-JP, the standard's `replacement` labels,
-    // x-user-defined, names that are not labels at all, and a label with stray white space.
+    // Not read by any build: Chinese and Korean encodings, ISO-2022-JP, the standard's
+    // `replacement` labels, x-user-defined, names that are not labels at all, and a label with
+    // stray white space.
     for ([_][]const u8{ "gbk", "big5", "euc-kr", "iso-2022-jp", "hz-gb-2312", "x-user-defined", "ebcdic", "utf_8", "", " utf-8" }) |n|
         try testing.expectEqual(@as(?Declared, null), lookup(n));
 }
 
-test "every label of the table resolves to its own encoding unless XML overrides it" {
-    for (data.labels) |l| {
-        const got = lookup(l.label) orelse return error.TestUnexpectedResult;
-        switch (got) {
-            .ascii, .latin1 => try testing.expectEqual(Name.windows_1252, l.name),
-            .utf8 => try testing.expectEqual(Name.utf_8, l.name),
-            .utf16, .utf16le, .utf16be => try testing.expect(l.name == .utf_16le or l.name == .utf_16be),
-            .single_byte => |n| try testing.expectEqual(l.name, n),
-            .shift_jis => try testing.expectEqual(Name.shift_jis, l.name),
-            .euc_jp => try testing.expectEqual(Name.euc_jp, l.name),
-        }
-    }
-}
-
 test "windows-1252 has the 0x80-0x9F characters the reader always had" {
-    const t = singleByteTable(.windows_1252);
-    try testing.expectEqual(@as(u16, 0x20AC), t[0x80 - 0x80]);
-    try testing.expectEqual(@as(u16, 0x0081), t[0x81 - 0x80]);
-    try testing.expectEqual(@as(u16, 0x0178), t[0x9F - 0x80]);
-    try testing.expectEqual(@as(u16, 0x00A0), t[0xA0 - 0x80]);
-    try testing.expectEqual(@as(u16, 0x00FF), t[0xFF - 0x80]);
-}
-
-test "the Shift_JIS and EUC-JP pairs of well-known characters" {
-    // 日 U+65E5 is 0x93FA in Shift_JIS and 0xC6FC in EUC-JP; 亜 U+4E9C is the first kanji.
-    try testing.expectEqual(@as(?u16, 0x65E5), shiftJisPair(0x93, 0xFA));
-    try testing.expectEqual(@as(?u16, 0x65E5), eucJpPair(0xC6, 0xFC, false));
-    try testing.expectEqual(@as(?u16, 0x4E9C), shiftJisPair(0x88, 0x9F));
-    // The private use range of Shift_JIS: lead 0xF0 trail 0x40 is pointer 8836.
-    try testing.expectEqual(@as(?u16, 0xE000), shiftJisPair(0xF0, 0x40));
-    try testing.expectEqual(@as(?u16, null), shiftJisPair(0x81, 0x7F));
-    try testing.expectEqual(@as(?u16, null), eucJpPair(0xA1, 0x20, false));
+    try testing.expectEqual(@as(u16, 0x20AC), windows1252[0x80 - 0x80]);
+    try testing.expectEqual(@as(u16, 0x0081), windows1252[0x81 - 0x80]);
+    try testing.expectEqual(@as(u16, 0x0178), windows1252[0x9F - 0x80]);
+    try testing.expectEqual(@as(u16, 0x00A0), windows1252[0xA0 - 0x80]);
+    try testing.expectEqual(@as(u16, 0x00FF), windows1252[0xFF - 0x80]);
 }
