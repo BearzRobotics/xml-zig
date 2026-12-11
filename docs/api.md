@@ -32,7 +32,7 @@ const text = try p.textContent(gpa); // you own the result
 defer gpa.free(text);
 ```
 
-`Options` (for `Document`): `keep_comments` (default true: comments and processing instructions are kept, inside the root and in `doc.prolog` / `doc.epilog`; CDATA sections stay CDATA nodes; the DOCTYPE is kept either way), `trim_blank_text` (drop whitespace-only text, except under `xml:space="preserve"`; a run is judged whole, and whitespace written as `&#32;` counts as whitespace), and `reader` for the reader's options.
+`xml.DocumentOptions` (the argument of `Document.parse`; `xml.Options` is the reader's): `keep_comments` (default true: comments and processing instructions are kept, inside the root and in `doc.prolog` / `doc.epilog`; CDATA sections stay CDATA nodes; the DOCTYPE is kept either way), `trim_blank_text` (drop whitespace-only text, except under `xml:space="preserve"`; a run is judged whole, and whitespace written as `&#32;` counts as whitespace), and `reader` for the reader's options. The types of the tree are `xml.Element`, `xml.Node`, `xml.ElementAttribute` (an entry of `Element.attributes`; `xml.Attribute` is the reader's type), `xml.ElementIterator`, `xml.Misc` (an entry of `prolog` or `epilog`) and `xml.Declaration`.
 
 ## Write a tree back, with its comments
 
@@ -43,7 +43,7 @@ defer doc.deinit();
 try doc.write(gpa, &out, .{});   // comments, processing instructions, CDATA, DOCTYPE and the declaration survive
 ```
 
-What is normalized: quote style and spaces inside tags, how a character was written (`&#65;` comes back as `A`), and `<a></a>` versus `<a/>` is kept. Whitespace between elements is kept as text unless `trim_blank_text` was set; `WriteOptions.indent` re-indents elements that hold no text, leaving elements with text, and everything inside them, as they are. A document already in the writer's own style comes back byte for byte.
+What is normalized: quote style and spaces inside tags, how a character was written (`&#65;` comes back as `A`), and `<a></a>` versus `<a/>` is kept. Whitespace between elements is kept as text unless `trim_blank_text` was set; `WriteOptions.indent` re-indents elements that hold no text, leaving elements with text, and everything inside them, as they are (every level adds `indent` spaces to each line below it, so a very deep document, one read with a raised `max_depth`, takes space in proportion to the square of its depth). A document already in the writer's own style comes back byte for byte.
 
 ## Errors
 
