@@ -36,6 +36,15 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+
+    // Which input encodings are built in (decision 0003): -Dencodings=all|single-byte|japanese|core.
+    const encodings = b.option(Encodings, "encodings", "Input encodings besides UTF-8, US-ASCII, UTF-16, ISO-8859-1 and windows-1252 (default: all)") orelse .all;
+    const encoding_options = b.addOptions();
+    encoding_options.addOption(bool, "single_byte", encodings == .all or encodings == .@"single-byte");
+    encoding_options.addOption(bool, "japanese", encodings == .all or encodings == .japanese);
+    mod.addOptions("xml_options", encoding_options);
+    test_mod.addOptions("xml_options", encoding_options);
+
     const test_step = b.step("test", "Run the tests, and check that the programs compile");
     const unit = b.addTest(.{ .root_module = test_mod });
     test_step.dependOn(&b.addRunArtifact(unit).step);
@@ -80,3 +89,7 @@ pub fn build(b: *std.Build) void {
     const conf_step = b.step("conformance", "Run the W3C XML conformance suite (zig build conformance -Dsuite=DIR/xmlconf)");
     conf_step.dependOn(&conf_run.step);
 }
+
+/// `-Dencodings=`: `core` has UTF-8, US-ASCII, UTF-16, ISO-8859-1 and windows-1252; `single-byte`
+/// adds the WHATWG single-byte encodings; `japanese` adds Shift_JIS and EUC-JP; `all` both.
+const Encodings = enum { all, @"single-byte", japanese, core };

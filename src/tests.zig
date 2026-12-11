@@ -9,7 +9,7 @@ const xml = @import("root.zig");
 const testing = std.testing;
 const Io = std.Io;
 
-fn drain(src: []const u8, options: xml.Options) xml.Error!void {
+pub fn drain(src: []const u8, options: xml.Options) xml.Error!void {
     var r: Io.Reader = .fixed(src);
     return drainReader(&r, options);
 }
@@ -107,7 +107,7 @@ const not_well_formed = [_]struct { src: []const u8, err: xml.Error }{
     .{ .src = "<?xml version='2.0'?><a/>", .err = error.InvalidSyntax },
     .{ .src = "<?xml version='1.1'?><a/>", .err = error.UnsupportedVersion },
     .{ .src = "<?xml version='1.'?><a/>", .err = error.InvalidSyntax },
-    .{ .src = "<?xml version='1.0' encoding='shift_jis'?><a/>", .err = error.UnsupportedEncoding },
+    .{ .src = "<?xml version='1.0' encoding='gbk'?><a/>", .err = error.UnsupportedEncoding },
     .{ .src = "<?xml version='1.0' encoding='utf-16'?><a/>", .err = error.UnsupportedEncoding }, // declared UTF-16 but read as UTF-8
     .{ .src = "\xEF\xBB\xBF<?xml version='1.0' encoding='iso-8859-1'?><a/>", .err = error.UnsupportedEncoding },
     .{ .src = "<?xml encoding='utf-8' version='1.0'?><a/>", .err = error.InvalidSyntax },
@@ -378,7 +378,7 @@ test "a failed reader stays failed" {
     }
 }
 
-fn drainTwice(gpa: std.mem.Allocator, src: []const u8) !void {
+pub fn drainTwice(gpa: std.mem.Allocator, src: []const u8) !void {
     var r: Io.Reader = .fixed(src);
     var rd = xml.Reader.init(gpa, &r, .{}, null);
     defer rd.deinit();
@@ -474,14 +474,14 @@ test "max_input_bytes counts the bytes of the source, whatever the encoding" {
 }
 
 /// A Reader that hands out `chunk` bytes at a time and can fail part-way.
-const Trickle = struct {
+pub const Trickle = struct {
     data: []const u8,
     pos: usize = 0,
     chunk: usize,
     fail_after: ?usize = null,
     interface: Io.Reader,
 
-    fn init(buffer: []u8, data: []const u8, chunk: usize, fail_after: ?usize) Trickle {
+    pub fn init(buffer: []u8, data: []const u8, chunk: usize, fail_after: ?usize) Trickle {
         return .{ .data = data, .chunk = chunk, .fail_after = fail_after, .interface = .{ .vtable = &.{ .stream = stream }, .buffer = buffer, .seek = 0, .end = 0 } };
     }
 
@@ -549,7 +549,7 @@ const everything =
 
 /// `src` read through a source that hands out `chunk` bytes at a time into a buffer of each size
 /// must give exactly the events it gives when it is all in memory.
-fn expectSameHoweverRead(src: []const u8, want: []const u8) !void {
+pub fn expectSameHoweverRead(src: []const u8, want: []const u8) !void {
     for ([_]usize{ 0, 1, 2, 3, 5, 16 }) |size| {
         for ([_]usize{ 1, 2, 3, 7, 64 }) |chunk| {
             errdefer std.debug.print("buffer {d}, chunk {d}\n", .{ size, chunk });
@@ -562,7 +562,7 @@ fn expectSameHoweverRead(src: []const u8, want: []const u8) !void {
     }
 }
 
-fn transcriptOf(src: []const u8) ![]u8 {
+pub fn transcriptOf(src: []const u8) ![]u8 {
     var r: Io.Reader = .fixed(src);
     return transcript(testing.allocator, &r);
 }
@@ -654,7 +654,7 @@ fn utf16(a: std.mem.Allocator, text: []const u8, big: bool, bom: bool) ![]const 
     return out.items;
 }
 
-fn firstText(src: []const u8, options: xml.Options) ![]u8 {
+pub fn firstText(src: []const u8, options: xml.Options) ![]u8 {
     var r: Io.Reader = .fixed(src);
     var rd = xml.Reader.init(testing.allocator, &r, options, null);
     defer rd.deinit();

@@ -73,7 +73,35 @@ const text = try doc.root.textContent(gpa); // "café\u{a0}“ok”", as UTF-8
 defer gpa.free(text);
 ```
 
-Input may be UTF-8, US-ASCII, UTF-16, ISO-8859-1 or windows-1252, found from the byte order mark or the declaration; the result is always UTF-8. Anything else is `error.UnsupportedEncoding`.
+### Input encodings
+
+The result is always UTF-8. The encoding is found from the byte order mark (UTF-16) or the first characters (UTF-16 without a mark), and otherwise from the `encoding` of the XML declaration, which is the only place a declared encoding takes effect (a document without a declaration is UTF-8). The name is matched without regard to case against the labels of the [WHATWG Encoding Standard](https://encoding.spec.whatwg.org/#names-and-labels), so `UTF8`, `utf8`, `cp1251`, `latin2`, `koi8` and `sjis` are understood.
+
+| Read | Declared as (examples) |
+|---|---|
+| UTF-8 | `UTF-8`, `UTF8` |
+| UTF-16 | `UTF-16`, `UTF-16LE`, `UTF-16BE` (the order of the document is detected; a declared order that contradicts it is an error) |
+| US-ASCII | `US-ASCII`, `ASCII`: a byte of 0x80 or more is `error.InvalidCharacter` |
+| ISO-8859-1 | `ISO-8859-1`, `latin1`, `l1`: every byte is the code point of the same value (not windows-1252, as browsers read it) |
+| single-byte, from the standard's tables | `windows-1250` to `windows-1258`, `windows-874` (also `iso-8859-11`), `ISO-8859-2` to `ISO-8859-8` (also `-8-I`), `iso-8859-10`, `-13` to `-16`, `iso-8859-9` (the standard reads it as windows-1254), `KOI8-R`, `KOI8-U`, `IBM866`, `macintosh`, `x-mac-cyrillic` |
+| Shift_JIS, EUC-JP | `Shift_JIS`, `sjis`, `windows-31j`; `EUC-JP` (JIS X 0208 and, in EUC-JP, JIS X 0212) |
+
+A byte that the standard leaves undefined in its table (a few in ISO-8859-3, -6, -7, -8, windows-874, -1253, -1255 and -1257), any invalid Shift_JIS or EUC-JP sequence, and a byte of 0x80 or more in a US-ASCII document are `error.InvalidCharacter` at that position, not a replacement character; a document that ends inside a multi-byte character is `error.UnexpectedEof`. Columns and limits count the bytes of the UTF-8 form, except `max_input_bytes`, which counts the source's bytes.
+
+`error.UnsupportedEncoding` ("unsupported or conflicting encoding (see the list in docs/api.md)") is any other encoding: Chinese and Korean ones (GBK, gb18030, Big5, EUC-KR), the stateful ISO-2022-JP, UTF-32, EBCDIC, and names that are not labels of the standard; and a declaration that contradicts how the document was found to be encoded (UTF-16 or a UTF-8 byte order mark with a declaration of another encoding, or a declared UTF-16 in a document that is not). The Chinese and Korean encodings are added when a real document needs them (decision 0003).
+
+### Choosing what is built in: `-Dencodings=`
+
+The tables cost about 50 KB (13 KB single-byte, 43 KB Shift_JIS and EUC-JP). The build option `encodings` (`zig build -Dencodings=core`, and in `build.zig` of a program that depends on xml-zig `b.dependency("xml", .{ .encodings = .core })`) selects:
+
+| `encodings` | Read |
+|---|---|
+| `all` (default) | everything in the table above |
+| `single-byte` | UTF-8, US-ASCII, UTF-16, ISO-8859-1, windows-1252 and the other single-byte encodings |
+| `japanese` | the first five, Shift_JIS and EUC-JP |
+| `core` | UTF-8, US-ASCII, UTF-16, ISO-8859-1 and windows-1252 (as in 0.3.0 and 0.4.0) |
+
+An encoding that the build leaves out is `error.UnsupportedEncoding` with the message above, found where the declaration names it; a document is never decoded with another encoding's table. The generated tables (`src/encoding_data.zig`, under the BSD 3-Clause License, see `NOTICE`) are not compiled into a `core` build at all.
 
 ## Write
 

@@ -18,7 +18,7 @@ Events: `xml_decl` (version, encoding, standalone), `start_element` (name, attri
 
 Options: `entities` (extra `&name;` replacements supplied by the caller; `xml.entities.xhtml` is the XHTML 1.0 set), `namespaces` (true), `doctype` (`.skip` or `.reject`), `max_depth` (256), `max_name_bytes` (1024), `max_attributes` (256), `max_namespace_bindings` (512), `max_token_bytes` (16 MiB), `max_tag_bytes` (32 MiB), `max_namespace_bytes` (1 MiB), `max_input_bytes` (0 = unlimited).
 
-Errors: `InvalidSyntax`, `InvalidName`, `InvalidCharacter`, `UnexpectedEof`, `MismatchedTag`, `DuplicateAttribute`, `UndefinedEntity`, `InvalidCharacterReference`, `UnboundPrefix`, `UnsupportedEncoding` (anything but UTF-8, US-ASCII, UTF-16, ISO-8859-1 and windows-1252), `UnsupportedVersion` (1.1), `DoctypeNotAllowed`, `LimitExceeded`, `ReadFailed`, `OutOfMemory`. `Diagnostic` holds `line` and `column` (`u64`, from 1, columns in bytes) of the fault, and `message`.
+Errors: `InvalidSyntax`, `InvalidName`, `InvalidCharacter`, `UnexpectedEof`, `MismatchedTag`, `DuplicateAttribute`, `UndefinedEntity`, `InvalidCharacterReference`, `UnboundPrefix`, `UnsupportedEncoding` (an encoding that is not read, or a declaration that contradicts the byte order mark; see `docs/api.md` for the list, and for the build option `-Dencodings=all|single-byte|japanese|core` that chooses which tables are built in), `UnsupportedVersion` (1.1), `DoctypeNotAllowed`, `LimitExceeded`, `ReadFailed`, `OutOfMemory`. `Diagnostic` holds `line` and `column` (`u64`, from 1, columns in bytes) of the fault, and `message`.
 
 # DOCUMENT
 
