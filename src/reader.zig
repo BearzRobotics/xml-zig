@@ -163,6 +163,7 @@ const windows1252_high = [32]u16{
 };
 
 const Span = struct { off: u32, len: u32 };
+const no_binding: u32 = std.math.maxInt(u32);
 
 const Mark = struct {
     line: u64,
@@ -212,7 +213,12 @@ pub const Reader = struct {
     name_lens: std.ArrayList(u32) = .empty,
     /// In-scope namespace bindings (prefix and uri back to back) and how many each element added.
     ns_bytes: std.ArrayList(u8) = .empty,
-    ns_binds: std.ArrayList(struct { prefix: Span, uri: Span }) = .empty,
+    /// `default_before` is `default_bind` as it was when the binding was added, so that taking the
+    /// innermost bindings back out restores it at once.
+    ns_binds: std.ArrayList(struct { prefix: Span, uri: Span, default_before: u32 }) = .empty,
+    /// Index in `ns_binds` of the innermost `xmlns="..."` in scope, or `no_binding`: an unprefixed
+    /// name asks for it at every element, so it must not take a scan of all the bindings.
+    default_bind: u32 = no_binding,
     ns_marks: std.ArrayList(u32) = .empty,
 
     /// How the input's bytes are read: UTF-8 as is, or decoded to UTF-8 on the way in.
@@ -663,8 +669,10 @@ pub const Reader = struct {
 
     // -------------------------------------------------------------- text
 
-    /// Reads `&…;` after the `&` was taken, appending the replacement to `out`.
-    fn readReference(self: *Reader, out: *std.ArrayList(u8)) Error!void {
+    /// Reads `&…;` after the `&` was taken, appending the replacement to `out`. In an attribute
+    /// value (`in_attribute`) the replacement text of a named entity has its tabs and line ends
+    /// turned into spaces (XML 1.0 section 3.3.3); a character reference keeps its character.
+    fn readReference(self: *Reader, out: *std.ArrayList(u8), in_attribute: bool) Error!void {
         const ampersand = self.last;
         const first = try self.mustTake();
         if (first == '#') {
@@ -710,7 +718,7 @@ pub const Reader = struct {
             for (table) |e| if (std.mem.eql(u8, e.name, s)) {
                 // The one text that does not come through `takeByte`.
                 if (!chars.validText(e.value)) return self.failAt(ampersand, error.InvalidCharacter, "an entity value holds a character XML does not allow");
-                for (e.value) |x| try self.append(out, x);
+                for (e.value) |x| try self.append(out, if (in_attribute and (x == '\t' or x == '\n' or x == '\r')) ' ' else x);
                 return;
             };
         }
@@ -725,12 +733,19 @@ pub const Reader = struct {
             _ = try self.takeByte();
             if (b == '&') {
                 brackets = 0;
-                try self.readReference(&self.buf);
+                try self.readReference(&self.buf, false);
                 continue;
             }
             if (b == '>' and brackets >= 2) return self.fail(error.InvalidSyntax, "]]> is not allowed in text");
             brackets = if (b == ']') brackets + 1 else 0;
             try self.append(&self.buf, if (b == '\r') '\n' else b);
+        }
+        // The `<` (or the end) was only peeked: a character cut short before it is refused here,
+        // with the error the next call would give, so that no event ever holds a broken UTF-8
+        // sequence.
+        if (self.seq_len != 0) {
+            if ((try self.peekByte()) == null) return self.failHere(error.UnexpectedEof, "the document ends inside a character");
+            return self.failAt(self.seq_at, error.InvalidCharacter, "invalid UTF-8 or a character XML does not allow");
         }
         return .{ .text = self.buf.items };
     }
@@ -894,7 +909,7 @@ pub const Reader = struct {
             if (b == q) break;
             switch (b) {
                 '<' => return self.fail(error.InvalidSyntax, "< is not allowed in an attribute value"),
-                '&' => try self.readReference(&tmp),
+                '&' => try self.readReference(&tmp, true),
                 '\n', '\t' => try self.append(&tmp, ' '),
                 else => try self.append(&tmp, b),
             }
@@ -914,6 +929,11 @@ pub const Reader = struct {
     fn lookupPrefix(self: *const Reader, prefix: []const u8) ?[]const u8 {
         if (std.mem.eql(u8, prefix, "xml")) return xml_namespace;
         if (std.mem.eql(u8, prefix, "xmlns")) return xmlns_namespace;
+        if (prefix.len == 0) {
+            if (self.default_bind == no_binding) return null;
+            const b = self.ns_binds.items[self.default_bind];
+            return self.ns_bytes.items[b.uri.off..][0..b.uri.len];
+        }
         var i = self.ns_binds.items.len;
         while (i > 0) {
             i -= 1;
@@ -980,7 +1000,8 @@ pub const Reader = struct {
             try self.ns_bytes.appendSlice(self.gpa, pfx);
             const uo: u32 = @intCast(self.ns_bytes.items.len);
             try self.ns_bytes.appendSlice(self.gpa, uri);
-            try self.ns_binds.append(self.gpa, .{ .prefix = .{ .off = po, .len = @intCast(pfx.len) }, .uri = .{ .off = uo, .len = @intCast(uri.len) } });
+            try self.ns_binds.append(self.gpa, .{ .prefix = .{ .off = po, .len = @intCast(pfx.len) }, .uri = .{ .off = uo, .len = @intCast(uri.len) }, .default_before = self.default_bind });
+            if (is_default) self.default_bind = @intCast(self.ns_binds.items.len - 1);
         };
         try self.ns_marks.append(self.gpa, @intCast(self.ns_binds.items.len - mark));
 
@@ -1036,6 +1057,7 @@ pub const Reader = struct {
         const keep = self.ns_binds.items.len - mark;
         if (mark > 0) {
             const first = self.ns_binds.items[keep];
+            self.default_bind = first.default_before;
             self.ns_bytes.items.len = first.prefix.off;
             self.ns_binds.items.len = keep;
         }

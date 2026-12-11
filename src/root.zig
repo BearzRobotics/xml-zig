@@ -34,6 +34,13 @@ pub const WriteError = writer.Error;
 pub const Document = dom.Document;
 pub const Element = dom.Element;
 pub const Node = dom.Node;
+/// What `Document.parse` takes (`Options` is the reader's).
+pub const DocumentOptions = dom.Options;
+/// The element type of `Element.attributes` (`Attribute` is the reader's).
+pub const ElementAttribute = dom.Attribute;
+pub const ElementIterator = dom.ElementIterator;
+pub const Misc = dom.Misc;
+pub const Declaration = dom.Declaration;
 pub const xml_namespace = reader.xml_namespace;
 pub const xmlns_namespace = reader.xmlns_namespace;
 
