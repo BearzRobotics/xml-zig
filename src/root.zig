@@ -44,7 +44,9 @@ test {
     _ = dom;
     _ = writer;
     _ = entities;
+    _ = @import("encodings.zig");
     _ = @import("tests.zig");
+    _ = @import("encoding_tests.zig");
     _ = @import("property_tests.zig");
     _ = @import("api_examples.zig");
 }
