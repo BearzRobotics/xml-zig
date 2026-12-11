@@ -43,7 +43,7 @@ defer doc.deinit();
 try doc.write(gpa, &out, .{});   // comments, processing instructions, CDATA, DOCTYPE and the declaration survive
 ```
 
-What is normalized: quote style and spaces inside tags, how a character was written (`&#65;` comes back as `A`), and `<a></a>` versus `<a/>` is kept. Whitespace between elements is kept as text unless `trim_blank_text` was set; `WriteOptions.indent` re-indents elements that hold no text, leaving elements with text, and everything inside them, as they are (every level adds `indent` spaces to each line below it, so a very deep document, one read with a raised `max_depth`, takes space in proportion to the square of its depth). A document already in the writer's own style comes back byte for byte.
+What is normalized: quote style and spaces inside tags, how a character was written (`&#65;` comes back as `A`), and `<a></a>` versus `<a/>` is kept. Whitespace between elements is kept as text unless `trim_blank_text` was set; `WriteOptions.indent` re-indents elements that hold no text, leaving elements with text, and everything inside them, as they are (every level adds `indent` spaces to each line below it, but only `WriteOptions.max_indent_levels` levels, default 256: an element nested deeper is written at that level's indentation, so the output of a very deep document grows with its size, not with the square of its depth; only whitespace between elements is affected, and the output reads back to the same tree). A document already in the writer's own style comes back byte for byte.
 
 ## Errors
 
@@ -92,16 +92,16 @@ A byte that the standard leaves undefined in its table (a few in ISO-8859-3, -6,
 
 ### Choosing what is built in: `-Dencodings=`
 
-The tables cost about 50 KB (13 KB single-byte, 43 KB Shift_JIS and EUC-JP). The build option `encodings` (`zig build -Dencodings=core`, and in `build.zig` of a program that depends on xml-zig `b.dependency("xml", .{ .encodings = .core })`) selects:
+The tables cost about 50 KB (13 KB single-byte, 43 KB Shift_JIS and EUC-JP). The build option `encodings` (`zig build -Dencodings=all`, and in `build.zig` of a program that depends on xml-zig `b.dependency("xml", .{ .encodings = .all })`). The default is `core` (since 0.5.0), so a program that needs more than 0.4.0 read asks for it; one that does not gets what it had selects:
 
 | `encodings` | Read |
 |---|---|
-| `all` (default) | everything in the table above |
+| `all` | everything in the table above |
 | `single-byte` | UTF-8, US-ASCII, UTF-16, ISO-8859-1, windows-1252 and the other single-byte encodings |
 | `japanese` | the first five, Shift_JIS and EUC-JP |
-| `core` | UTF-8, US-ASCII, UTF-16, ISO-8859-1 and windows-1252 (as in 0.3.0 and 0.4.0) |
+| `core` (default) | UTF-8, US-ASCII, UTF-16, ISO-8859-1 and windows-1252 (exactly what 0.3.0 and 0.4.0 read; the labels `UTF8`, `utf8`, `unicode-1-1-utf-8` and the other UTF-8, UTF-16 and windows-1252 labels work) |
 
-An encoding that the build leaves out is `error.UnsupportedEncoding` with the message above, found where the declaration names it; a document is never decoded with another encoding's table. The generated tables (`src/encoding_data.zig`, under the BSD 3-Clause License, see `NOTICE`) are not compiled into a `core` build at all.
+An encoding that the build leaves out is `error.UnsupportedEncoding` with the message above, found where the declaration names it; a document is never decoded with another encoding's table. The generated tables (`src/encoding_data.zig`, under the BSD 3-Clause License, see `NOTICE`) are not compiled into a `core` build at all, so the BSD duty applies only to a consumer that chooses a level with tables.
 
 ## Write
 

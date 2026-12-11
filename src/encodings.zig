@@ -6,7 +6,7 @@
 //! The build option `-Dencodings=` (build.zig) chooses which tables exist in the build:
 //! `core` has none (UTF-8, US-ASCII, UTF-16, ISO-8859-1 and windows-1252 only, the last from the
 //! 32-entry table below), `single-byte` adds the WHATWG single-byte encodings, `japanese` adds
-//! Shift_JIS and EUC-JP, `all` (the default) both. `encoding_data.zig` is not even imported when
+//! Shift_JIS and EUC-JP, `all` both. The default is `core`. `encoding_data.zig` is not even imported when
 //! neither is on, so that its tables, and its BSD-3-Clause licence terms (NOTICE), are not part of
 //! a `core` build. A label whose table is absent is not found: `lookup` returns null, which the
 //! reader reports as `error.UnsupportedEncoding`; nothing is ever decoded with a table that is not

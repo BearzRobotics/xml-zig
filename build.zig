@@ -38,7 +38,7 @@ pub fn build(b: *std.Build) void {
     });
 
     // Which input encodings are built in (decision 0003): -Dencodings=all|single-byte|japanese|core.
-    const encodings = b.option(Encodings, "encodings", "Input encodings besides UTF-8, US-ASCII, UTF-16, ISO-8859-1 and windows-1252 (default: all)") orelse .all;
+    const encodings = b.option(Encodings, "encodings", "Input encodings besides UTF-8, US-ASCII, UTF-16, ISO-8859-1 and windows-1252 (default: core, which is what 0.4.0 read)") orelse .core;
     const encoding_options = b.addOptions();
     encoding_options.addOption(bool, "single_byte", encodings == .all or encodings == .@"single-byte");
     encoding_options.addOption(bool, "japanese", encodings == .all or encodings == .japanese);

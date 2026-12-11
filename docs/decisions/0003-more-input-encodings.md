@@ -1,6 +1,11 @@
 # 0003: More input encodings, from the WHATWG Encoding Standard
 
-Status: proposed; not reviewed by the maintainer.
+Status: accepted by the maintainer (implemented in 0.5.0). The maintainer decided:
+(a) the marking of the encoding tables as BSD-3-Clause is accepted; (b) the default of
+`-Dencodings` is `core`, so a consumer who does nothing gets exactly what 0.4.0
+read and carries no BSD duty; (c) BUG-062 (unbounded indentation) is fixed by a cap
+(`max_indent_levels`, 256); (d) release 0.5.0. The BSD duty applies only to a
+consumer that chooses a level with tables (`single-byte`, `japanese`, `all`).
 
 ## Problem
 
@@ -94,10 +99,10 @@ dksearch, dksh) meet documents whose declarations are none of these:
    implementation of the standard's decoders) and against Python's codecs.
 8. **A build option chooses the tables** (added after the maintainer approved
    the work and asked for it). `-Dencodings=` with four values:
-   `all` (the default: today's behaviour), `single-byte` (core and the WHATWG
+   `all`, `single-byte` (core and the WHATWG
    single-byte encodings), `japanese` (core, Shift_JIS and EUC-JP) and `core`
    (UTF-8, US-ASCII, UTF-16, ISO-8859-1 and windows-1252, which is what 0.4.0
-   read). `build.zig` turns it into a generated module `xml_options` with two
+   read; **the default since 0.5.0**, decided by the maintainer). `build.zig` turns it into a generated module `xml_options` with two
    booleans, `single_byte` and `japanese`, which is attached to the library module;
    so it reaches a dependent the same way as `zig build test`:
    `b.dependency("xml", .{ .encodings = .core })`.
@@ -206,18 +211,26 @@ state, whenever the tables are linked in. With `-Dencodings=core` they are not:
 `encoding_data.zig` is not imported then, so the BSD terms (and `NOTICE`) apply
 to the builds that include it and to nothing else; `NOTICE` and the README say
 so. A consumer that wants no extra duty builds with `core`. **The maintainer has
-not decided this question; it stays open.** The default is `all`, so a consumer
-that does not choose gets the tables and the duty. Options still open: say so in
-the exception's notice requirements; make `core` the default; or not ship the
-tables. (Hand-written labels for UTF-8, UTF-16 and windows-1252 and the 32-entry
+decided this question (0.5.0):** the BSD-3-Clause marking is accepted, and the
+default is `core`, so a consumer that does not choose gets no tables and no BSD
+duty; the duty applies only to a consumer that chooses `single-byte`, `japanese`
+or `all`. (Hand-written labels for UTF-8, UTF-16 and windows-1252 and the 32-entry
 windows-1252 table are in every build; the latter was in 0.3.0 and 0.4.0, the
 former are names of the standard's label table, listed here because a core build
-must not need the generated file. If the maintainer judges that those too are
-covered by the BSD terms, `core` carries the duty as well.) I am not a lawyer; the BSD text in `NOTICE`
-was written from the standard BSD 3-Clause template with the WHATWG's
-copyright line, because the WHATWG's `LICENSE` file could not be fetched
-verbatim, and should be checked against
-https://github.com/whatwg/encoding/blob/main/LICENSE.
+must not need the generated file. They are not treated as covered by the BSD terms.)
+I am not a lawyer. `NOTICE` now reproduces the WHATWG's `LICENSE` file's
+statement and its BSD 3-Clause section verbatim, read from
+https://github.com/whatwg/encoding/blob/main/LICENSE on 2026-12-11; it agrees with
+the standard's "Intellectual property rights" section (https://encoding.spec.whatwg.org/#ipr):
+CC BY 4.0 for the work, BSD 3-Clause for portions incorporated into source code.
+
+**Consequence of the default for consumers.** A consumer that relied on 0.4.0
+gets exactly its behaviour. `UTF8`, `utf8`, `unicode-1-1-utf-8` and the other
+labels of UTF-8, UTF-16 and windows-1252 work at `core` (tests in
+`encoding_tests.zig` and `encodings.zig`). A consumer that wants windows-1250 to
+1258, ISO-8859-2 to 16, KOI8, Shift_JIS or EUC-JP must ask:
+`b.dependency("xml", .{ .encodings = .all })`; a document declaring such an
+encoding is otherwise `error.UnsupportedEncoding`.
 
 ## Consequences
 

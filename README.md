@@ -3,7 +3,7 @@
 XML 1.0 parser and writer for Zig 0.17, with no dependencies. It reads from any `std.Io.Reader` one event at a time and never needs the whole input in memory; a small in-memory tree is built on top for documents that fit (office-document parts, configuration). It writes to any `std.Io.Writer`. See `ai/SPEC.md` for requirements and known deviations (DTD entities are not expanded but you can supply your own; UTF-8, UTF-16, US-ASCII, ISO-8859-1 and windows-1252 input, and by default the other WHATWG single-byte encodings, Shift_JIS and EUC-JP, all converted to UTF-8 (the build option `-Dencodings=core` leaves the tables out; see below); the XHTML named entities are available as `xml.entities.xhtml`).
 
 ```zig
-// zig fetch --save https://github.com/BearzRobotics/xml-zig/releases/download/v0.4.0/xml-0.4.0.tar.gz
+// zig fetch --save https://github.com/BearzRobotics/xml-zig/releases/download/v0.5.0/xml-0.5.0.tar.gz
 // (or, from a checkout, in build.zig.zon: .xml = .{ .path = "../xml-zig" })
 // build.zig:     exe.root_module.addImport("xml", b.dependency("xml", .{}).module("xml"));
 //                (the module takes the target and optimize mode of the program that imports it)
@@ -36,7 +36,7 @@ try doc.write(gpa, &out, .{}); // and back out, comments included
 
 `zig build test` runs the tests; `zig build conformance -Dsuite=DIR/xmlconf` runs the W3C conformance suite (`scripts/fetch-conformance.sh` downloads it).
 
-**Input encodings and size.** The tables for the other WHATWG single-byte encodings (windows-1250 to 1258, ISO-8859-2 to 16, KOI8-R, ...), Shift_JIS and EUC-JP cost about 50 KB in a program that reads XML (13 KB for the single-byte ones, 43 KB for Shift_JIS and EUC-JP). `-Dencodings=` chooses what is built in: `all` (the default), `single-byte`, `japanese`, or `core` (UTF-8, US-ASCII, UTF-16, ISO-8859-1 and windows-1252 only; a document that declares another encoding is `error.UnsupportedEncoding`). As a dependency: `b.dependency("xml", .{ .encodings = .core })`. See `docs/api.md` and `docs/decisions/0003-more-input-encodings.md`.
+**Input encodings and size.** The tables for the other WHATWG single-byte encodings (windows-1250 to 1258, ISO-8859-2 to 16, KOI8-R, ...), Shift_JIS and EUC-JP cost about 50 KB in a program that reads XML (13 KB for the single-byte ones, 43 KB for Shift_JIS and EUC-JP). `-Dencodings=` chooses what is built in: `core` (the default since 0.5.0: UTF-8, US-ASCII, UTF-16, ISO-8859-1 and windows-1252, which is exactly what 0.4.0 read; a document that declares another encoding is `error.UnsupportedEncoding`, and the label `UTF8` and the other labels of UTF-8 work), `single-byte`, `japanese`, or `all`. A consumer that needs Windows or ISO-8859 code pages, KOI8, Shift_JIS or EUC-JP must ask for them, for example `b.dependency("xml", .{ .encodings = .all })`; the tables are under the BSD 3-Clause License (`NOTICE`), a duty that applies only to a build that includes them. As a dependency: `b.dependency("xml", .{ .encodings = .all })`. See `docs/api.md` and `docs/decisions/0003-more-input-encodings.md`.
 
 ## License
 

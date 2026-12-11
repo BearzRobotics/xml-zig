@@ -18,7 +18,7 @@ Events: `xml_decl` (version, encoding, standalone), `start_element` (name, attri
 
 Options: `entities` (extra `&name;` replacements supplied by the caller; `xml.entities.xhtml` is the XHTML 1.0 set), `namespaces` (true), `doctype` (`.skip` or `.reject`), `max_depth` (256), `max_name_bytes` (1024), `max_attributes` (256), `max_namespace_bindings` (512), `max_token_bytes` (16 MiB), `max_tag_bytes` (32 MiB), `max_namespace_bytes` (1 MiB), `max_input_bytes` (0 = unlimited).
 
-Errors: `InvalidSyntax`, `InvalidName`, `InvalidCharacter`, `UnexpectedEof`, `MismatchedTag`, `DuplicateAttribute`, `UndefinedEntity`, `InvalidCharacterReference`, `UnboundPrefix`, `UnsupportedEncoding` (an encoding that is not read, or a declaration that contradicts the byte order mark; see `docs/api.md` for the list, and for the build option `-Dencodings=all|single-byte|japanese|core` that chooses which tables are built in), `UnsupportedVersion` (1.1), `DoctypeNotAllowed`, `LimitExceeded`, `ReadFailed`, `OutOfMemory`. `Diagnostic` holds `line` and `column` (`u64`, from 1, columns in bytes) of the fault, and `message`.
+Errors: `InvalidSyntax`, `InvalidName`, `InvalidCharacter`, `UnexpectedEof`, `MismatchedTag`, `DuplicateAttribute`, `UndefinedEntity`, `InvalidCharacterReference`, `UnboundPrefix`, `UnsupportedEncoding` (an encoding that is not read, or a declaration that contradicts the byte order mark; see `docs/api.md` for the list, and for the build option `-Dencodings=core|single-byte|japanese|all` that chooses which tables are built in; the default is `core`, what 0.4.0 read), `UnsupportedVersion` (1.1), `DoctypeNotAllowed`, `LimitExceeded`, `ReadFailed`, `OutOfMemory`. `Diagnostic` holds `line` and `column` (`u64`, from 1, columns in bytes) of the fault, and `message`.
 
 # DOCUMENT
 
@@ -26,7 +26,7 @@ Errors: `InvalidSyntax`, `InvalidName`, `InvalidCharacter`, `UnexpectedEof`, `Mi
 
 # WRITER
 
-`Writer.init(gpa, *std.Io.Writer, Options)`; `declaration`, `declarationWith`, `processingInstruction`, `doctype`, `lineBreak`, `mixedContent`, `start`, `attribute`, `text`, `cdata`, `comment`, `end`, `endExpanded`, `finish`, `deinit`. `Options.indent` is spaces per level (0 = none); a document `n` levels deep takes about `indent * n * n` bytes of indentation in all. `Options.namespaces` (true) holds names and `xmlns` declarations to Namespaces in XML; set it to false to write without namespace processing. `Document.write` follows the setting the document was read with (`Document.namespaces`).
+`Writer.init(gpa, *std.Io.Writer, Options)`; `declaration`, `declarationWith`, `processingInstruction`, `doctype`, `lineBreak`, `mixedContent`, `start`, `attribute`, `text`, `cdata`, `comment`, `end`, `endExpanded`, `finish`, `deinit`. `Options.indent` is spaces per level (0 = none); at most `Options.max_indent_levels` (default 256, also in `Document.WriteOptions`) levels are indented, deeper elements are written at that level's indentation, so the output is bounded by `indent * max_indent_levels` spaces per line. `Options.namespaces` (true) holds names and `xmlns` declarations to Namespaces in XML; set it to false to write without namespace processing. `Document.write` follows the setting the document was read with (`Document.namespaces`).
 
 Errors: `InvalidName`, `InvalidCharacter`, `InvalidState`, `InvalidContent`, `DuplicateAttribute`, `UnboundPrefix`, `WriteFailed`, `OutOfMemory`. A refused call writes nothing, so after `UnboundPrefix` the missing declaration can still be added.
 
