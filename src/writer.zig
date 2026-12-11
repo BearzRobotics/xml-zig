@@ -28,13 +28,18 @@ pub const Error = error{
 };
 
 pub const Options = struct {
-    /// Spaces per level; 0 writes everything on one line. The output grows with the depth of the
-    /// document times this number: a chain of n nested elements takes about `indent * n * n / 2`
-    /// bytes of indentation, which is large once `max_depth` has been raised. Whitespace is only added inside
+    /// Spaces per level; 0 writes everything on one line. At most `max_indent_levels` levels are
+    /// indented, so a line carries at most `indent * max_indent_levels` spaces and the output is
+    /// bounded by that times the number of lines, whatever the depth (BUG-062). Whitespace is only added inside
     /// elements that hold no text, nor sit inside one that does, so text content is never altered.
     /// Because the writer cannot see ahead, an element whose text comes after a child element,
     /// comment or processing instruction must be declared with `mixedContent` first.
     indent: u8 = 0,
+    /// The deepest level that is indented further: an element nested deeper is written at the
+    /// indentation of this level. The default is that of the reader's default `max_depth`, so
+    /// documents the default reader accepts are indented in full. Only whitespace between
+    /// elements changes, never content, so the output reads back to the same tree.
+    max_indent_levels: u32 = 256,
     /// Hold names to Namespaces in XML, so that a reader with the same setting accepts the output:
     /// qualified names, legal `xmlns` declarations, and a declaration in scope for every prefix.
     /// Set to false to write without namespace processing, or to write a fragment that relies on
@@ -248,7 +253,7 @@ pub const Writer = struct {
     fn newline(self: *Writer, levels: usize) Error!void {
         if (self.options.indent == 0) return;
         self.out.writeByte('\n') catch |e| return werr(e);
-        self.out.splatByteAll(' ', levels * self.options.indent) catch |e| return werr(e);
+        self.out.splatByteAll(' ', @min(levels, self.options.max_indent_levels) * @as(usize, self.options.indent)) catch |e| return werr(e);
     }
 
     pub fn start(self: *Writer, name: []const u8) Error!void {

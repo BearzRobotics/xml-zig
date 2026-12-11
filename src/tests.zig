@@ -1037,7 +1037,7 @@ test "indentation goes deep without a byte loop, and is exactly depth times inde
     defer doc.deinit();
     var out: Io.Writer.Allocating = .init(testing.allocator);
     defer out.deinit();
-    try doc.write(testing.allocator, &out.writer, .{ .indent = 2, .declaration = false });
+    try doc.write(testing.allocator, &out.writer, .{ .indent = 2, .declaration = false, .max_indent_levels = depth });
     // One line for each start tag and for each end tag but the innermost's (`<a></a>`).
     var lines: usize = 0;
     var spaces: usize = 0;
@@ -1048,6 +1048,35 @@ test "indentation goes deep without a byte loop, and is exactly depth times inde
     for (0..depth) |level| want += 2 * level;
     for (0..depth - 1) |level| want += 2 * level;
     try testing.expectEqual(want, spaces);
+}
+
+test "indentation is capped, so a deep document's output stays bounded (BUG-062)" {
+    var src: std.ArrayList(u8) = .empty;
+    defer src.deinit(testing.allocator);
+    const depth = 10_000;
+    for (0..depth) |_| try src.appendSlice(testing.allocator, "<a>");
+    try src.appendSlice(testing.allocator, "<b/>");
+    for (0..depth) |_| try src.appendSlice(testing.allocator, "</a>");
+    var doc = try xml.Document.parse(testing.allocator, src.items, .{ .reader = .{ .max_depth = depth + 1 } }, null);
+    defer doc.deinit();
+    var out: Io.Writer.Allocating = .init(testing.allocator);
+    defer out.deinit();
+    try doc.write(testing.allocator, &out.writer, .{ .indent = 2, .declaration = false });
+    // 2 * depth + 1 lines of at most 2 * 256 spaces and 5 bytes of markup: far below the 200 MB
+    // that full indentation would take.
+    try testing.expect(out.written().len <= (2 * depth + 1) * (2 * 256 + 5 + 1));
+    var max_spaces: usize = 0;
+    var it = std.mem.splitScalar(u8, out.written(), '\n');
+    while (it.next()) |line| max_spaces = @max(max_spaces, line.len - std.mem.trimStart(u8, line, " ").len);
+    try testing.expectEqual(@as(usize, 2 * 256), max_spaces);
+    // The capped output is well-formed and reads back to the same tree.
+    var again = try xml.Document.parse(testing.allocator, out.written(), .{ .reader = .{ .max_depth = depth + 1 }, .trim_blank_text = true }, null);
+    defer again.deinit();
+    var e: *const xml.Element = again.root;
+    var n: usize = 1;
+    while (e.child("a")) |c| : (n += 1) e = c;
+    try testing.expectEqual(@as(usize, depth), n);
+    try testing.expect(e.child("b") != null);
 }
 
 test "the types the tree uses are exported under their own names (BUG-063)" {

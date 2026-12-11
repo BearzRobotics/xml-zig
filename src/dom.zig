@@ -306,6 +306,9 @@ pub const Document = struct {
         /// Spaces per level for elements that hold no text; 0 keeps the whitespace the
         /// document had (text nodes are written as they are).
         indent: u8 = 0,
+        /// Levels indented at most; elements nested deeper are written at the indentation of this
+        /// level, which bounds the output of a deep document (BUG-062). See `Writer.Options`.
+        max_indent_levels: u32 = 256,
         /// Write the XML declaration if the document had one.
         declaration: bool = true,
     };
@@ -314,7 +317,7 @@ pub const Document = struct {
     /// Quote style, entity spelling and whitespace inside tags are normalized; everything else
     /// round-trips: `write(parse(x))` parses back to the same tree.
     pub fn write(self: *const Document, gpa: Allocator, out: *Io.Writer, options: WriteOptions) writer_mod.Error!void {
-        var w = writer_mod.Writer.init(gpa, out, .{ .indent = options.indent, .namespaces = self.namespaces });
+        var w = writer_mod.Writer.init(gpa, out, .{ .indent = options.indent, .max_indent_levels = options.max_indent_levels, .namespaces = self.namespaces });
         defer w.deinit();
         if (options.declaration) if (self.declaration) |d| try w.declarationWith(d.version, d.encoding, d.standalone);
         for (self.prolog) |m| try writeMisc(&w, m);
