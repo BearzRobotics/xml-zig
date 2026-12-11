@@ -90,6 +90,19 @@ A byte that the standard leaves undefined in its table (a few in ISO-8859-3, -6,
 
 `error.UnsupportedEncoding` ("unsupported or conflicting encoding (see the list in docs/api.md)") is any other encoding: Chinese and Korean ones (GBK, gb18030, Big5, EUC-KR), the stateful ISO-2022-JP, UTF-32, EBCDIC, and names that are not labels of the standard; and a declaration that contradicts how the document was found to be encoded (UTF-16 or a UTF-8 byte order mark with a declaration of another encoding, or a declared UTF-16 in a document that is not). The Chinese and Korean encodings are added when a real document needs them (decision 0003).
 
+### Choosing what is built in: `-Dencodings=`
+
+The tables cost about 50 KB (13 KB single-byte, 43 KB Shift_JIS and EUC-JP). The build option `encodings` (`zig build -Dencodings=core`, and in `build.zig` of a program that depends on xml-zig `b.dependency("xml", .{ .encodings = .core })`) selects:
+
+| `encodings` | Read |
+|---|---|
+| `all` (default) | everything in the table above |
+| `single-byte` | UTF-8, US-ASCII, UTF-16, ISO-8859-1, windows-1252 and the other single-byte encodings |
+| `japanese` | the first five, Shift_JIS and EUC-JP |
+| `core` | UTF-8, US-ASCII, UTF-16, ISO-8859-1 and windows-1252 (as in 0.3.0 and 0.4.0) |
+
+An encoding that the build leaves out is `error.UnsupportedEncoding` with the message above, found where the declaration names it; a document is never decoded with another encoding's table. The generated tables (`src/encoding_data.zig`, under the BSD 3-Clause License, see `NOTICE`) are not compiled into a `core` build at all.
+
 ## Write
 
 ```zig

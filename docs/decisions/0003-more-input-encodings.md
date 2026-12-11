@@ -92,8 +92,30 @@ dksearch, dksh) meet documents whose declarations are none of these:
    the identifier and date of each index file. `scripts/compare-codecs.py`
    checks the reader against the index files (through an independent
    implementation of the standard's decoders) and against Python's codecs.
-8. **Cost accepted.** There is one decode switch, so every table is linked into
-   every program that uses `Reader` (see Consequences for the measurement).
+8. **A build option chooses the tables** (added after the maintainer approved
+   the work and asked for it). `-Dencodings=` with four values:
+   `all` (the default: today's behaviour), `single-byte` (core and the WHATWG
+   single-byte encodings), `japanese` (core, Shift_JIS and EUC-JP) and `core`
+   (UTF-8, US-ASCII, UTF-16, ISO-8859-1 and windows-1252, which is what 0.4.0
+   read). `build.zig` turns it into a generated module `xml_options` with two
+   booleans, `single_byte` and `japanese`, which is attached to the library module;
+   so it reaches a dependent the same way as `zig build test`:
+   `b.dependency("xml", .{ .encodings = .core })`.
+   In `src/encodings.zig` those booleans are comptime: `encoding_data.zig` is
+   imported only if one of them is on, the lookups of the tables sit in
+   `if (comptime ...)` branches, and a label whose table is absent is not found.
+   The reader then reports `error.UnsupportedEncoding` at the declaration, as
+   for any unknown name, and the message says that `-Dencodings` may have left
+   it out. Nothing is decoded with another encoding's table. windows-1252 is in
+   every build (a 32-entry table in `encodings.zig`, as in 0.4.0, checked by a
+   test against the generated one), and so are the labels of UTF-8, UTF-16,
+   US-ASCII, ISO-8859-1 and windows-1252, which are listed by hand so that a
+   `core` build needs nothing generated. The tests that need tables are in files that
+   `encoding_tests.zig` imports only for the levels that have them
+   (`encoding_tests_single_byte.zig`, `_japanese.zig`, `_mixed.zig`); the
+   always-compiled ones check, for each level, what is read and what is refused
+   (`core` refuses Shift_JIS, KOI8-R and the rest with `UnsupportedEncoding` at the
+   declaration's encoding name), and all four levels pass `zig build test`.
 
 ## Alternatives
 
@@ -101,12 +123,15 @@ dksearch, dksh) meet documents whose declarations are none of these:
   every consumer would carry the tables and a converter that runs before the
   parser, and each would have to find the declaration first. Rejected, for the
   reason given in 0002.
-- **A build option or a comptime-gated set of encodings.** Would remove the
-  tables from programs that do not need them. Not done: it adds a
-  configuration axis that every consumer and every test must multiply by, for
-  about 52 KB (below). A decision for the maintainer if the size matters to
-  a consumer; the design would be a `Options`-independent build option
-  (`-Dencodings=...`) that turns the lookup into `null` for what is left out.
+- **No option; always link every table** (the first version of this record).
+  Simplest, but about 50 KB in every program that parses XML, and the BSD notice
+  duty (below) for every consumer. Replaced by item 8 when the maintainer asked.
+- **A run-time option** (`Options.encodings`) instead of a build option.
+  Would not keep the tables out of the binary: the reader would still reach
+  them. Rejected.
+- **One build flag per encoding.** More than anyone needs; the four levels
+  split by what costs bytes (jis tables 36 KB, single-byte tables and labels
+  about 13 KB). More levels can be added to the enum without changing the design.
 - **Following the standard's U+FFFD replacement.** Rejected (item 5).
 - **iconv, ICU, or a table-driven loader at run time.** Dependencies
   (SPEC XML-10) and file-system access (XML-6) for what a few arrays do.
@@ -116,7 +141,7 @@ dksearch, dksh) meet documents whose declarations are none of these:
 - **Compressing the JIS tables** (they are plain `u16` arrays: jis0208
   11104 entries, jis0212 7211). A run-length or two-level form would save
   perhaps a third of 36 KB at the price of a decoder that has to be right
-  too. Not done; revisit with the build option.
+  too. Not done.
 - **Adding GBK, Big5, EUC-KR, gb18030 now** (item 4).
 
 ## Differences from Python's codecs
@@ -177,10 +202,18 @@ WHATWG copyright notice, conditions and disclaimer "in the documentation and/or
 other materials provided with the distribution", and clause 3 forbids using the
 names of the copyright holders to endorse. A consumer that links xml-zig
 statically and ships only a binary therefore has one more duty than (a) and (b)
-state, whenever the tables are linked in (and with one decode switch they always
-are, when `Reader` is used). Options: say so in the exception's notice
-requirements or in the README; make the data an opt-in build option (which also
-solves size); or not ship the tables. I am not a lawyer; the BSD text in `NOTICE`
+state, whenever the tables are linked in. With `-Dencodings=core` they are not:
+`encoding_data.zig` is not imported then, so the BSD terms (and `NOTICE`) apply
+to the builds that include it and to nothing else; `NOTICE` and the README say
+so. A consumer that wants no extra duty builds with `core`. **The maintainer has
+not decided this question; it stays open.** The default is `all`, so a consumer
+that does not choose gets the tables and the duty. Options still open: say so in
+the exception's notice requirements; make `core` the default; or not ship the
+tables. (Hand-written labels for UTF-8, UTF-16 and windows-1252 and the 32-entry
+windows-1252 table are in every build; the latter was in 0.3.0 and 0.4.0, the
+former are names of the standard's label table, listed here because a core build
+must not need the generated file. If the maintainer judges that those too are
+covered by the BSD terms, `core` carries the duty as well.) I am not a lawyer; the BSD text in `NOTICE`
 was written from the standard BSD 3-Clause template with the WHATWG's
 copyright line, because the WHATWG's `LICENSE` file could not be fetched
 verbatim, and should be checked against
@@ -188,19 +221,31 @@ https://github.com/whatwg/encoding/blob/main/LICENSE.
 
 ## Consequences
 
-- Programs that use `Reader` (the tree parser too) grow: measured with Zig 0.17.1
-  on x86-64 Linux, `zig build cli`, `strip`ped:
+- Programs that use `Reader` (the tree parser too) grow, by the level chosen. Measured
+  with Zig 0.17.1 on x86-64 Linux; `zig build cli -Dencodings=LEVEL` (`xml-parse`), and
+  a small Reader-only program built as a dependent project with
+  `b.dependency("xml", .{ .encodings = LEVEL })`; both `strip`ped, in bytes:
 
-  | build | before (0.4.0) | after | change |
-  |---|---|---|---|
-  | ReleaseSmall, `xml-parse` | 193 392 | 245 272 | +51 880 (+26.8%) |
-  | ReleaseFast, `xml-parse` | 644 824 | 698 568 | +53 744 (+8.3%) |
-  | ReleaseSmall or ReleaseFast, a program that only uses `Writer` | 157 288 / 581 624 | identical | 0 |
+  | level | ReleaseSmall `xml-parse` | ReleaseFast `xml-parse` | ReleaseSmall Reader-only | ReleaseFast Reader-only |
+  |---|---|---|---|---|
+  | 0.4.0 (for comparison) | 193 392 | 644 824 | | |
+  | `core` | 195 496 (+2 104) | 652 872 (+8 048) | 199 528 | 642 840 |
+  | `single-byte` | 208 808 (+15 416) | 667 528 (+22 704) | 213 112 | 657 672 |
+  | `japanese` | 238 664 (+45 272) | 697 208 (+52 384) | 242 824 | 687 272 |
+  | `all` | 245 896 (+52 504) | 704 648 (+59 824) | 250 328 | 695 032 |
 
-  Where it comes from: jis0208 22 208 bytes, jis0212 14 422, 28 single-byte
-  tables 7 168, the label list (228 entries) about 6 000, code the rest. The
-  tables are not linked into a program that does not use `Reader`; but no
-  program that uses `Reader` can leave them out (item 8).
+  A program that only uses `Writer` is 157 288 (ReleaseSmall) and 581 624
+  (ReleaseFast) at every level, as in 0.4.0. `all` over `core`: +50 400 and
+  +51 776 for `xml-parse`, +50 800 and +52 192 for the Reader-only program. What
+  `core` costs over 0.4.0 is the decoders' code (Shift_JIS and EUC-JP stay in
+  the reader and look up nothing) and the hand-written labels. The `japanese`
+  level also links the label list of the standard, because it is searched at run
+  time (about 6 000 bytes); `single-byte` does not link the jis tables
+  (jis0208 22 208 bytes, jis0212 14 422); neither links what the other has.
+  The 28 single-byte tables are 7 168 bytes. That the tables are not in a `core`
+  build was checked by size and by the consumer program, which under `core` and
+  `single-byte` answers a Shift_JIS declaration with `UnsupportedEncoding` and
+  under `japanese` and `all` reads it.
 - Speed: the new decoders are in `decodeNext`, which only runs for documents
   that are not UTF-8; UTF-8 parsing has the same code as before except that
   `takeByte` counts a CR's line before looking ahead (below).
@@ -237,5 +282,9 @@ https://github.com/whatwg/encoding/blob/main/LICENSE.
   RSS feeds (KOI8-R and windows-1251) give the same events as their Python
   transcodings. The conformance suite's pass counts are unchanged (1445 pass,
   0 fail); the Japanese `error`-type tests are not judged by the runner.
-- Open: ISO-2022-JP; GBK, gb18030, Big5, EUC-KR; the build option; legacy
-  encodings for the writer (output is UTF-8 only, as before).
+- The build option is tested at all four levels (`zig build test -Dencodings=LEVEL`),
+  and through a dependent project (`b.dependency("xml", .{ .encodings = ... })`),
+  whose Reader-only program reads Shift_JIS under `all` and `japanese` and
+  reports `UnsupportedEncoding` under `core` and `single-byte`.
+- Open: the licence question above; ISO-2022-JP; GBK, gb18030, Big5, EUC-KR;
+  legacy encodings for the writer (output is UTF-8 only, as before).

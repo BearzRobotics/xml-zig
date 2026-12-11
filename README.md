@@ -1,6 +1,6 @@
 # xml-zig
 
-XML 1.0 parser and writer for Zig 0.17, with no dependencies. It reads from any `std.Io.Reader` one event at a time and never needs the whole input in memory; a small in-memory tree is built on top for documents that fit (office-document parts, configuration). It writes to any `std.Io.Writer`. See `ai/SPEC.md` for requirements and known deviations (DTD entities are not expanded but you can supply your own; UTF-8, UTF-16, US-ASCII, ISO-8859-1, the WHATWG single-byte encodings, Shift_JIS and EUC-JP input, converted to UTF-8; the XHTML named entities are available as `xml.entities.xhtml`).
+XML 1.0 parser and writer for Zig 0.17, with no dependencies. It reads from any `std.Io.Reader` one event at a time and never needs the whole input in memory; a small in-memory tree is built on top for documents that fit (office-document parts, configuration). It writes to any `std.Io.Writer`. See `ai/SPEC.md` for requirements and known deviations (DTD entities are not expanded but you can supply your own; UTF-8, UTF-16, US-ASCII, ISO-8859-1 and windows-1252 input, and by default the other WHATWG single-byte encodings, Shift_JIS and EUC-JP, all converted to UTF-8 (the build option `-Dencodings=core` leaves the tables out; see below); the XHTML named entities are available as `xml.entities.xhtml`).
 
 ```zig
 // zig fetch --save https://github.com/BearzRobotics/xml-zig/releases/download/v0.4.0/xml-0.4.0.tar.gz
@@ -35,6 +35,8 @@ try doc.write(gpa, &out, .{}); // and back out, comments included
 
 `zig build test` runs the tests; `zig build conformance -Dsuite=DIR/xmlconf` runs the W3C conformance suite (`scripts/fetch-conformance.sh` downloads it).
 
+**Input encodings and size.** The tables for the other WHATWG single-byte encodings (windows-1250 to 1258, ISO-8859-2 to 16, KOI8-R, ...), Shift_JIS and EUC-JP cost about 50 KB in a program that reads XML (13 KB for the single-byte ones, 43 KB for Shift_JIS and EUC-JP). `-Dencodings=` chooses what is built in: `all` (the default), `single-byte`, `japanese`, or `core` (UTF-8, US-ASCII, UTF-16, ISO-8859-1 and windows-1252 only; a document that declares another encoding is `error.UnsupportedEncoding`). As a dependency: `b.dependency("xml", .{ .encodings = .core })`. See `docs/api.md` and `docs/decisions/0003-more-input-encodings.md`.
+
 ## License
 
 Copyright (c) 2026 Dakota James Owen Keeler.
@@ -48,4 +50,5 @@ include its copyright notice among any the program displays. It comes with no
 warranty. See `LICENSE`. Releases made before this change were published under the MIT License.
 
 The XHTML entity names in `src/entities.zig` come from the W3C's XHTML 1.0
-entity sets.
+entity sets. `src/encoding_data.zig` (in every build except `-Dencodings=core`) holds data of the
+WHATWG Encoding Standard under the BSD 3-Clause License; see `NOTICE`.
